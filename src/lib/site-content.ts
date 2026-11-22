@@ -53,10 +53,10 @@ export const APPRENTISSAGES = [
 
 export const CHIFFRES = [
   { valeur: "41", libelle: "cours en 6 thèmes" },
-  { valeur: "23", libelle: "mini-jeux" },
+  { valeur: "20+", libelle: "mini-jeux" },
   { valeur: "18", libelle: "métiers à découvrir" },
   { valeur: "3", libelle: "villes, 4 saisons" },
-  { valeur: "15", libelle: "cartes à collectionner, sans hasard" },
+  { valeur: "10+", libelle: "cartes à collectionner, sans hasard" },
 ];
 
 export const ETAPES = [
@@ -70,7 +70,7 @@ export const PARENTS = [
   { fort: "Sa progression", suite: " : cours terminés, exercices, projets, badges." },
   { fort: "Le niveau de départ", suite: " que vous choisissez : débutant, intermédiaire ou avancé." },
   { fort: "Les fiches métiers et les cours en PDF", suite: ", à lire ensemble." },
-  { fort: "Des missions de la vraie vie", suite: " que vous lui proposez et validez", bientot: true },
+  { fort: "Des missions de la vraie vie", suite: " que vous lui proposez et validez." },
 ];
 
 export const GARANTIES = [

@@ -178,7 +178,6 @@ export function Parents() {
                 <span>
                   <b>{ligne.fort}</b>
                   {ligne.suite}
-                  {ligne.bientot ? <span className="ek-bientot">bientôt</span> : null}
                 </span>
               </li>
             ))}

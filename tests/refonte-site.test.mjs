@@ -77,7 +77,7 @@ test("les liens des réseaux pointent vers les vrais comptes Econo'kids", () => 
 
 test("les chiffres affichés sont ceux de l'application", () => {
   const contenu = unescapeJsx(read("src/lib/site-content.ts"));
-  for (const chiffre of ["41", "23", "18", "15"]) {
+  for (const chiffre of ["41", "20+", "18", "10+"]) {
     assert.ok(contenu.includes(`valeur: "${chiffre}"`), `chiffre manquant : ${chiffre}`);
   }
   assert.match(contenu, /6 thèmes/);
@@ -97,12 +97,12 @@ test("chaque image et vidéo utilisée par le site existe dans public", () => {
   }
 });
 
-test("la page d'accueil n'annonce aucune fonction qui n'existe pas encore sans le dire", () => {
+test("les missions de la vraie vie, en ligne dans le jeu, ne sont plus marquées « bientôt »", () => {
   const contenu = unescapeJsx(read("src/lib/site-content.ts"));
   const missions = contenu.split("\n").filter((ligne) => /missions de la vraie vie/i.test(ligne));
   assert.ok(missions.length > 0, "la ligne des missions a disparu");
   for (const ligne of missions) {
-    assert.match(ligne, /bientot:\s*true/, "les missions doivent rester marquées « bientôt »");
+    assert.doesNotMatch(ligne, /bientot/, "les missions sont en ligne : plus de marque « bientôt »");
   }
 });
 
