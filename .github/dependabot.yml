@@ -1,0 +1,33 @@
+# Mises à jour automatiques. Les petites se fusionnent seules quand les essais passent (.github/workflows/verifier.yml) ;
+# une version majeure attend une décision. Une faille n'attend pas : demande immédiate, sans délai.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7        # une version toute fraîche peut être retirée ou piégée
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      petites-mises-a-jour:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      failles:
+        applies-to: security-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci(deps)"
