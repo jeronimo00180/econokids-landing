@@ -1,0 +1,98 @@
+# Essaie chaque demande. Une petite mise à jour de Dependabot (correctif ou mineure) dont les essais passent se fusionne seule, puis on
+# vérifie que Vercel l'a bien mise en ligne ; sinon une fiche est ouverte pour Jérôme. Décision du 23 décembre 2026.
+#
+# Sécurité : la fusion ne lance aucun code de la demande (pas de checkout), ne vaut que pour une demande écrite par Dependabot dans ce
+# dépôt, sur les paquets npm (jamais sur ce fichier), au commit exact qui vient d'être essayé. Actions épinglées par leur empreinte.
+name: Vérifier
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verifier-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  essais:
+    name: Essais
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - name: Le site répond
+        run: |
+          npm start -- -p 3000 > serveur.log 2>&1 &
+          for page in / /ecoles/ /tableau-argent-de-poche/; do
+            code=$(curl -s -o page.html -w '%{http_code}' --retry 20 --retry-delay 1 --retry-connrefused "http://127.0.0.1:3000$page")
+            echo "$page : $code, $(wc -c < page.html) octets"
+            if [ "$code" != 200 ] || [ "$(wc -c < page.html)" -lt 5000 ]; then tail -30 serveur.log; exit 1; fi
+          done
+
+  fusion:
+    name: Fusion d'une petite mise à jour
+    needs: essais
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && startsWith(github.head_ref, 'dependabot/npm_and_yarn/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      deployments: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEMANDE: ${{ github.event.pull_request.html_url }}
+      TETE: ${{ github.event.pull_request.head.sha }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - id: maj
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - id: fusion
+        name: Fusionner
+        if: contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'), steps.maj.outputs.update-type)
+        run: |
+          gh pr merge --squash --delete-branch --match-head-commit "$TETE" "$DEMANDE"
+          echo "commit=$(gh pr view "$DEMANDE" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
+      - name: La mise en ligne a réussi
+        if: steps.fusion.outputs.commit != ''
+        env:
+          COMMIT: ${{ steps.fusion.outputs.commit }}
+        run: |
+          for _ in $(seq 1 60); do
+            for id in $(gh api "repos/$DEPOT/deployments?sha=$COMMIT" --jq '.[] | select(.environment | startswith("Production")) | .id'); do
+              etat=$(gh api "repos/$DEPOT/deployments/$id/statuses" --jq '.[0].state // "attente"')
+              echo "mise en ligne $id : $etat"
+              case "$etat" in success) exit 0 ;; failure|error) break 2 ;; esac
+            done
+            sleep 10
+          done
+          exit 1
+      - name: Prévenir Jérôme
+        if: failure()
+        run: |
+          gh issue create -R "$DEPOT" --assignee "${DEPOT%%/*}" --title "Mise à jour automatique : à regarder" \
+            --body "La demande $DEMANDE n'a pas abouti (fusion ou mise en ligne). Le site garde sa version d'avant tant que Vercel n'a pas réussi. Journal : $GITHUB_SERVER_URL/$DEPOT/actions/runs/$GITHUB_RUN_ID"
